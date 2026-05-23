@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>像素画编辑器</title>
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #1e1e2e;
+    color: #cdd6f4;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+}
+
+h1 {
+    margin-bottom: 20px;
+    color: #89b4fa;
+}
+
+.container {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.toolbar {
+    background: #313244;
+    padding: 15px;
+    border-radius: 8px;
+    width: 200px;
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.tool-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.tool-group h3 {
+    font-size: 14px;
+    color: #a6adc8;
+    margin-bottom: 5px;
+}
+
+.tools {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.tool-btn {
+    width: 50px;
+    height: 50px;
+    border: 2px solid #45475a;
+    background: #45475a;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    color: #cdd6f4;
+    transition: all 0.2s;
+}
+
+.tool-btn:hover {
+    background: #585b70;
+    border-color: #89b4fa;
+}
+
+.tool-btn.active {
+    background: #89b4fa;
+    border-color: #89b4fa;
+    color: #1e1e2e;
+}
+
+.color-picker-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+#colorPicker {
+    width: 50px;
+    height: 50px;
+    border: 2px solid #45475a;
+    border-radius: 6px;
+    cursor: pointer;
+    background: none;
+    padding: 0;
+}
+
+.current-color {
+    flex: 1;
+    height: 50px;
+    border-radius: 6px;
+    border: 2px solid #45475a;
+    background: #000000;
+}
+
+select, button {
+    background: #45475a;
+    color: #cdd6f4;
+    border: 2px solid #45475a;
+    border-radius: 6px;
+    padding: 8px 12px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: all 0.2s;
+}
+
+select:hover, button:hover {
+    border-color: #89b4fa;
+}
+
+.row {
+    display: flex;
+    gap: 8px;
+}
+
+.row button {
+    flex: 1;
+}
+
+.palette {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 4px;
+}
+
+.palette-color {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 4px;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: all 0.2s;
+}
+
+.palette-color:hover {
+    transform: scale(1.1);
+    border-color: #ffffff;
+}
+
+.canvas-container {
+    background: #313244;
+    padding: 20px;
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 15px;
+}
+
+#canvas {
+    background: #ffffff;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    cursor: crosshair;
+    border-radius: 4px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+.checkerboard {
+    background-image:
+        linear-gradient(45deg, #ddd 25%, transparent 25%),
+        linear-gradient(-45deg, #ddd 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #ddd 75%),
+        linear-gradient(-45deg, transparent 75%, #ddd 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+}
+
+.status-bar {
+    display: flex;
+    gap: 15px;
+    font-size: 13px;
+    color: #a6adc8;
+}
+
+.history-btns {
+    display: flex;
+    gap: 8px;
+}
+
+.history-btns button {
+    flex: 1;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.export-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+</style>
+</head>
+<body>
+    <h1>🎨 像素画编辑器</h1>
+    <div class="container">
+        <div class="toolbar">
+            <div class="tool-group">
+                <h3>工具</h3>
+                <div class="tools">
+                    <button class="tool-btn active" data-tool="brush" title="画笔">✏️</button>
+                    <button class="tool-btn" data-tool="eraser" title="橡皮擦">🧹</button>
+                    <button class="tool-btn" data-tool="fill" title="填充桶">🪣</button>
+                    <button class="tool-btn" data-tool="picker" title="吸色器">💉</button>
+                </div>
+            </div>
+
+            <div class="tool-group">
+                <h3>颜色</h3>
+                <div class="color-picker-wrapper">
+                    <input type="color" id="colorPicker" value="#000000">
+                    <div class="current-color" id="currentColor"></div>
+                </div>
+            </div>
+
+            <div class="tool-group">
+                <h3>调色板</h3>
+                <div class="palette" id="palette"></div>
+            </div>
+
+            <div class="tool-group">
+                <h3>画布大小</h3>
+                <select id="canvasSize">
+                    <option value="16">16 × 16</option>
+                    <option value="32">32 × 32</option>
+                    <option value="64">64 × 64</option>
+                </select>
+            </div>
+
+            <div class="tool-group">
+                <h3>操作</h3>
+                <div class="history-btns">
+                    <button id="undoBtn" disabled>↶ 撤销</button>
+                    <button id="redoBtn" disabled>↷ 重做</button>
+                </div>
+                <div class="row" style="margin-top: 8px;">
+                    <button id="clearBtn">🗑️ 清空</button>
+                </div>
+            </div>
+
+            <div class="tool-group">
+                <h3>导出</h3>
+                <div class="export-group">
+                    <select id="exportScale">
+                        <option value="1">1x 缩放</option>
+                        <option value="2">2x 缩放</option>
+                        <option value="4">4x 缩放</option>
+                        <option value="8">8x 缩放</option>
+                    </select>
+                    <button id="exportBtn">💾 导出 PNG</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="canvas-container">
+            <div class="checkerboard">
+                <canvas id="canvas"></canvas>
+            </div>
+            <div class="status-bar">
+                <span id="coordInfo">坐标: (-, -)</span>
+                <span id="sizeInfo">大小: 16 × 16</span>
+            </div>
+        </div>
+    </div>
+
+<script>
+const DEFAULT_PALETTE = [
+    '#000000', '#1d2b53', '#7e2553', '#008751',
+    '#ab5236', '#5f574f', '#c2c3c7', '#fff1e8',
+    '#ff004d', '#ffa300', '#ffec27', '#00e436',
+    '#29adff', '#83769c', '#ff77a8', '#ffccaa',
+    '#ffffff', '#ff0000', '#00ff00', '#0000ff',
+    '#ffff00', '#00ffff', '#ff00ff', '#808080',
+    '#800000', '#808000', '#008000', '#800080',
+    '#008080', '#000080', '#ffc0cb', '#a52a2a'
+];
+
+const state = {
+    canvasSize: 16,
+    pixelSize: 20,
+    currentColor: '#000000',
+    currentTool: 'brush',
+    isDrawing: false,
+    pixels: [],
+    history: [],
+    historyIndex: -1,
+    maxHistory: 20,
+    pendingChanges: []
+};
+
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const colorPicker = document.getElementById('colorPicker');
+const currentColorDisplay = document.getElementById('currentColor');
+const paletteEl = document.getElementById('palette');
+const canvasSizeSelect = document.getElementById('canvasSize');
+const undoBtn = document.getElementById('undoBtn');
+const redoBtn = document.getElementById('redoBtn');
+const clearBtn = document.getElementById('clearBtn');
+const exportBtn = document.getElementById('exportBtn');
+const exportScaleSelect = document.getElementById('exportScale');
+const coordInfo = document.getElementById('coordInfo');
+const sizeInfo = document.getElementById('sizeInfo');
+
+function initPixels() {
+    state.pixels = [];
+    for (let y = 0; y < state.canvasSize; y++) {
+        state.pixels[y] = [];
+        for (let x = 0; x < state.canvasSize; x++) {
+            state.pixels[y][x] = null;
+        }
+    }
+}
+
+function resizeCanvas() {
+    const displaySize = state.canvasSize * state.pixelSize;
+    canvas.width = displaySize;
+    canvas.height = displaySize;
+    sizeInfo.textContent = `大小: ${state.canvasSize} × ${state.canvasSize}`;
+}
+
+function drawGrid() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    for (let y = 0; y < state.canvasSize; y++) {
+        for (let x = 0; x < state.canvasSize; x++) {
+            const color = state.pixels[y][x];
+            if (color) {
+                ctx.fillStyle = color;
+                ctx.fillRect(
+                    x * state.pixelSize,
+                    y * state.pixelSize,
+                    state.pixelSize,
+                    state.pixelSize
+                );
+            }
+        }
+    }
+    
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.1)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= state.canvasSize; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * state.pixelSize, 0);
+        ctx.lineTo(i * state.pixelSize, canvas.height);
+        ctx.stroke();
+        
+        ctx.beginPath();
+        ctx.moveTo(0, i * state.pixelSize);
+        ctx.lineTo(canvas.width, i * state.pixelSize);
+        ctx.stroke();
+    }
+}
+
+function getPixelPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const x = Math.floor((e.clientX - rect.left) * scaleX / state.pixelSize);
+    const y = Math.floor((e.clientY - rect.top) * scaleY / state.pixelSize);
+    return { x, y };
+}
+
+function setPixel(x, y, color, trackChange = true) {
+    if (x < 0 || x >= state.canvasSize || y < 0 || y >= state.canvasSize) return null;
+    const oldColor = state.pixels[y][x];
+    if (oldColor === color) return null;
+    state.pixels[y][x] = color;
+    drawGrid();
+    const change = { x, y, oldColor, newColor: color };
+    if (trackChange) {
+        state.pendingChanges.push(change);
+    }
+    return change;
+}
+
+function floodFill(startX, startY, targetColor) {
+    const startColor = state.pixels[startY][startX];
+    if (startColor === targetColor) return [];
+    
+    const queue = [[startX, startY]];
+    const visited = new Set();
+    const changes = [];
+    
+    while (queue.length > 0) {
+        const [x, y] = queue.shift();
+        const key = `${x},${y}`;
+        
+        if (visited.has(key)) continue;
+        if (x < 0 || x >= state.canvasSize || y < 0 || y >= state.canvasSize) continue;
+        if (state.pixels[y][x] !== startColor) continue;
+        
+        visited.add(key);
+        changes.push({ x, y, oldColor: startColor, newColor: targetColor });
+        state.pixels[y][x] = targetColor;
+        
+        queue.push([x + 1, y]);
+        queue.push([x - 1, y]);
+        queue.push([x, y + 1]);
+        queue.push([x, y - 1]);
+    }
+    
+    drawGrid();
+    return changes;
+}
+
+function saveHistory(changes = null) {
+    const diff = changes || state.pendingChanges;
+    state.pendingChanges = [];
+    
+    if (diff.length === 0) return;
+    
+    if (state.historyIndex < state.history.length - 1) {
+        state.history = state.history.slice(0, state.historyIndex + 1);
+    }
+    
+    state.history.push([...diff]);
+    
+    if (state.history.length > state.maxHistory) {
+        state.history.shift();
+    } else {
+        state.historyIndex++;
+    }
+    
+    updateHistoryButtons();
+}
+
+function undo() {
+    if (state.historyIndex >= 0) {
+        const diff = state.history[state.historyIndex];
+        for (let i = diff.length - 1; i >= 0; i--) {
+            const { x, y, oldColor } = diff[i];
+            state.pixels[y][x] = oldColor;
+        }
+        state.historyIndex--;
+        drawGrid();
+        updateHistoryButtons();
+    }
+}
+
+function redo() {
+    if (state.historyIndex < state.history.length - 1) {
+        state.historyIndex++;
+        const diff = state.history[state.historyIndex];
+        for (let i = 0; i < diff.length; i++) {
+            const { x, y, newColor } = diff[i];
+            state.pixels[y][x] = newColor;
+        }
+        drawGrid();
+        updateHistoryButtons();
+    }
+}
+
+function updateHistoryButtons() {
+    undoBtn.disabled = state.historyIndex < 0;
+    redoBtn.disabled = state.historyIndex >= state.history.length - 1;
+}
+
+function initPalette() {
+    paletteEl.innerHTML = '';
+    DEFAULT_PALETTE.forEach(color => {
+        const div = document.createElement('div');
+        div.className = 'palette-color';
+        div.style.backgroundColor = color;
+        div.title = color;
+        div.addEventListener('click', () => {
+            state.currentColor = color;
+            colorPicker.value = color;
+            currentColorDisplay.style.backgroundColor = color;
+        });
+        paletteEl.appendChild(div);
+    });
+}
+
+function exportPNG() {
+    const scale = parseInt(exportScaleSelect.value);
+    
+    const logicCanvas = document.createElement('canvas');
+    logicCanvas.width = state.canvasSize;
+    logicCanvas.height = state.canvasSize;
+    const logicCtx = logicCanvas.getContext('2d');
+    
+    for (let y = 0; y < state.canvasSize; y++) {
+        for (let x = 0; x < state.canvasSize; x++) {
+            const color = state.pixels[y][x];
+            if (color) {
+                logicCtx.fillStyle = color;
+                logicCtx.fillRect(x, y, 1, 1);
+            }
+        }
+    }
+    
+    const exportSize = state.canvasSize * scale;
+    const exportCanvas = document.createElement('canvas');
+    exportCanvas.width = exportSize;
+    exportCanvas.height = exportSize;
+    const exportCtx = exportCanvas.getContext('2d');
+    
+    exportCtx.imageSmoothingEnabled = false;
+    exportCtx.drawImage(logicCanvas, 0, 0, exportSize, exportSize);
+    
+    const link = document.createElement('a');
+    link.download = `pixel-art-${state.canvasSize}x${state.canvasSize}.png`;
+    link.href = exportCanvas.toDataURL('image/png');
+    link.click();
+}
+
+function clearCanvas() {
+    if (confirm('确定要清空画布吗？')) {
+        const changes = [];
+        for (let y = 0; y < state.canvasSize; y++) {
+            for (let x = 0; x < state.canvasSize; x++) {
+                const oldColor = state.pixels[y][x];
+                if (oldColor !== null) {
+                    changes.push({ x, y, oldColor, newColor: null });
+                    state.pixels[y][x] = null;
+                }
+            }
+        }
+        drawGrid();
+        saveHistory(changes);
+    }
+}
+
+function handleMouseDown(e) {
+    if (e.button === 0) {
+        state.isDrawing = true;
+        state.pendingChanges = [];
+        handleAction(e);
+    }
+}
+
+function handleMouseMove(e) {
+    const pos = getPixelPos(e);
+    if (pos.x >= 0 && pos.x < state.canvasSize && pos.y >= 0 && pos.y < state.canvasSize) {
+        coordInfo.textContent = `坐标: (${pos.x}, ${pos.y})`;
+    } else {
+        coordInfo.textContent = `坐标: (-, -)`;
+    }
+    
+    if (state.isDrawing && (state.currentTool === 'brush' || state.currentTool === 'eraser')) {
+        handleAction(e);
+    }
+}
+
+function handleMouseUp() {
+    if (state.isDrawing) {
+        state.isDrawing = false;
+        saveHistory();
+    }
+}
+
+function handleContextMenu(e) {
+    e.preventDefault();
+    const pos = getPixelPos(e);
+    if (pos.x >= 0 && pos.x < state.canvasSize && pos.y >= 0 && pos.y < state.canvasSize) {
+        state.pendingChanges = [];
+        setPixel(pos.x, pos.y, null);
+        saveHistory();
+    }
+}
+
+function handleAction(e) {
+    const pos = getPixelPos(e);
+    if (pos.x < 0 || pos.x >= state.canvasSize || pos.y < 0 || pos.y >= state.canvasSize) return;
+    
+    switch (state.currentTool) {
+        case 'brush':
+            setPixel(pos.x, pos.y, state.currentColor);
+            break;
+        case 'eraser':
+            setPixel(pos.x, pos.y, null);
+            break;
+        case 'fill':
+            if (e.type === 'mousedown') {
+                const changes = floodFill(pos.x, pos.y, state.currentColor);
+                saveHistory(changes);
+            }
+            break;
+        case 'picker':
+            if (e.type === 'mousedown') {
+                const color = state.pixels[pos.y][pos.x];
+                if (color) {
+                    state.currentColor = color;
+                    colorPicker.value = color;
+                    currentColorDisplay.style.backgroundColor = color;
+                }
+            }
+            break;
+    }
+}
+
+function init() {
+    initPixels();
+    resizeCanvas();
+    drawGrid();
+    initPalette();
+    state.history = [];
+    state.historyIndex = -1;
+    updateHistoryButtons();
+    
+    document.querySelectorAll('.tool-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            state.currentTool = btn.dataset.tool;
+        });
+    });
+    
+    colorPicker.addEventListener('input', (e) => {
+        state.currentColor = e.target.value;
+        currentColorDisplay.style.backgroundColor = e.target.value;
+    });
+    
+    canvasSizeSelect.addEventListener('change', (e) => {
+        if (confirm('切换画布大小会清空当前内容，确定吗？')) {
+            state.canvasSize = parseInt(e.target.value);
+            initPixels();
+            resizeCanvas();
+            drawGrid();
+            state.history = [];
+            state.historyIndex = -1;
+            updateHistoryButtons();
+        } else {
+            e.target.value = state.canvasSize;
+        }
+    });
+    
+    canvas.addEventListener('mousedown', handleMouseDown);
+    canvas.addEventListener('mousemove', handleMouseMove);
+    canvas.addEventListener('mouseup', handleMouseUp);
+    canvas.addEventListener('mouseleave', handleMouseUp);
+    canvas.addEventListener('contextmenu', handleContextMenu);
+    
+    undoBtn.addEventListener('click', undo);
+    redoBtn.addEventListener('click', redo);
+    clearBtn.addEventListener('click', clearCanvas);
+    exportBtn.addEventListener('click', exportPNG);
+    
+    document.addEventListener('keydown', (e) => {
+        if (e.ctrlKey || e.metaKey) {
+            if (e.key === 'z') {
+                e.preventDefault();
+                if (e.shiftKey) {
+                    redo();
+                } else {
+                    undo();
+                }
+            } else if (e.key === 'y') {
+                e.preventDefault();
+                redo();
+            } else if (e.key === 's') {
+                e.preventDefault();
+                exportPNG();
+            }
+        }
+        
+        switch (e.key.toLowerCase()) {
+            case 'b':
+                selectTool('brush');
+                break;
+            case 'e':
+                selectTool('eraser');
+                break;
+            case 'g':
+                selectTool('fill');
+                break;
+            case 'i':
+                selectTool('picker');
+                break;
+        }
+    });
+    
+    currentColorDisplay.style.backgroundColor = state.currentColor;
+}
+
+function selectTool(tool) {
+    document.querySelectorAll('.tool-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tool === tool);
+    });
+    state.currentTool = tool;
+}
+
+init();
+</script>
+</body>
+</html>
